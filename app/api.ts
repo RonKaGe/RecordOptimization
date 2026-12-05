@@ -1,0 +1,67 @@
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+import type { Account, Registration } from '../shared/account.ts';
+import type { Role } from '../shared/roles.ts';
+
+const isWeb = Platform.OS === 'web';
+const tokenKey = 'record_session';
+const apiUrl = isWeb ? '' : process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+
+class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, body?: object): Promise<T> {
+  if (apiUrl === undefined) throw new Error('Укажи EXPO_PUBLIC_API_URL в файле .env.');
+  const token = isWeb ? null : await SecureStore.getItemAsync(tokenKey);
+  const headers: Record<string, string> = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${apiUrl}/api/auth/${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => { throw new Error('Сервер недоступен. Проверь, что он запущен.'); });
+
+  const data = response.status === 204 ? undefined : await response.json();
+  if (!response.ok) throw new ApiError(data.error, response.status, data.code);
+  return data;
+}
+
+export function requestLoginCode(email: string) {
+  return request<{ delivery: 'email' | 'terminal' }>('code', { email });
+}
+
+export async function verifyLoginCode(email: string, code: string, registration?: Registration) {
+  try {
+    const result = await request<{ account: Account; token?: string }>('verify', {
+      email, code, registration, session: isWeb ? 'cookie' : 'bearer',
+    });
+    if (!isWeb && result.token) await SecureStore.setItemAsync(tokenKey, result.token);
+    return result.account;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'registration_required') return null;
+    throw error;
+  }
+}
+
+export async function loadAccount() {
+  try {
+    return (await request<{ account: Account }>('me')).account;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+export async function addAccountRole(role: Role) {
+  return (await request<{ account: Account }>('roles', { role })).account;
+}
+
+export async function logout() {
+  await request('logout', {});
+  if (!isWeb) await SecureStore.deleteItemAsync(tokenKey);
+}
