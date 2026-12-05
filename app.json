@@ -1,0 +1,7 @@
+{
+  "expo": {
+    "name": "Запись клиентов",
+    "slug": "record-optimization",
+    "plugins": ["expo-secure-store"]
+  }
+}

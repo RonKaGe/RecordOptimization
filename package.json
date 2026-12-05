@@ -1,0 +1,51 @@
+{
+  "name": "record-optimization",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "app/index.tsx",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.ts",
+    "dev": "npm run db:start && npm run db:setup && npm run build:web && npm start",
+    "build:web": "expo export --platform web",
+    "start:mobile": "expo start",
+    "typecheck": "tsc --noEmit",
+    "db:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-db.ps1",
+    "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-db.ps1 -Stop",
+    "db:setup": "node --env-file-if-exists=.env db/setup.ts"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.17",
+    "cookie-parser": "^1.4.7",
+    "expo": "~58.0.26",
+    "expo-secure-store": "~58.0.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "libphonenumber-js": "^1.12.0",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.16.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-web": "^0.21.0",
+    "validator": "^13.15.35"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.9",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.15.5",
+    "@types/react": "~19.3.0",
+    "@types/validator": "^13.15.10",
+    "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.1"
+    }
+  }
+}
