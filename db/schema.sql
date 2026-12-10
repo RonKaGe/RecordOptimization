@@ -6,6 +6,9 @@ CREATE TYPE schedule_approval_status AS ENUM ('pending_admin', 'approved', 'reje
 
 CREATE TYPE booking_status AS ENUM ('reserved', 'confirmed', 'cancelled', 'completed', 'no_show');
 
+CREATE DOMAIN phone_number AS TEXT
+    CONSTRAINT phone_number_format_check CHECK (VALUE ~ '^7[0-9]{10}$');
+
 CREATE TABLE organizations (
     id SERIAL NOT NULL,
     owner_id INTEGER NOT NULL,
@@ -20,16 +23,14 @@ CREATE TABLE locations (
     address TEXT NOT NULL,
     latitude DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
-    admin_phone VARCHAR(20) NOT NULL,
+    admin_phone phone_number NOT NULL,
     PRIMARY KEY(id)
 );
 
 CREATE TABLE master_profiles (
-    id SERIAL NOT NULL,
-    user_id INTEGER NOT NULL UNIQUE,
+    user_id INTEGER PRIMARY KEY,
     bio TEXT,
-    photo_path VARCHAR(255),
-    PRIMARY KEY(id)
+    photo_path VARCHAR(255)
 );
 
 CREATE TABLE master_locations (
@@ -65,9 +66,9 @@ CREATE TABLE schedules (
     id SERIAL NOT NULL,
     master_id INTEGER NOT NULL,
     location_id INTEGER NOT NULL,
-    work_date DATE NOT NULL,
-    shift_start TIME NOT NULL,
-    shift_end TIME NOT NULL,
+    starts_at TIMESTAMP NOT NULL,
+    ends_at TIMESTAMP NOT NULL,
+    CONSTRAINT schedules_valid_interval_check CHECK (starts_at < ends_at),
     approval_status schedule_approval_status NOT NULL DEFAULT 'pending_admin',
     created_by_user_id INTEGER,
     PRIMARY KEY(id)
@@ -81,7 +82,7 @@ CREATE TABLE bookings (
     service_id INTEGER NOT NULL,
     client_id INTEGER,
     client_name VARCHAR(100),
-    client_phone VARCHAR(20),
+    client_phone phone_number,
     starts_at TIMESTAMP NOT NULL,
     ends_at TIMESTAMP NOT NULL,
     status booking_status NOT NULL DEFAULT 'confirmed',
@@ -93,24 +94,23 @@ CREATE TABLE bookings (
 );
 
 CREATE TABLE roles (
-    id SERIAL NOT NULL,
-    name VARCHAR(50) NOT NULL UNIQUE CHECK (name IN ('client', 'master', 'admin', 'superadmin')),
-    PRIMARY KEY(id)
+    name VARCHAR(50) PRIMARY KEY CHECK (name IN ('client', 'master', 'admin', 'superadmin'))
 );
 
 CREATE TABLE users (
     id SERIAL NOT NULL,
-    phone VARCHAR(20) NOT NULL UNIQUE,
-    last_name VARCHAR(100),
-    first_name VARCHAR(100),
+    phone phone_number NOT NULL UNIQUE,
+    last_name VARCHAR(25),
+    first_name VARCHAR(25) NOT NULL,
+    CONSTRAINT users_first_name_not_blank_check CHECK (first_name ~ '[^[:space:]]'),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(id)
 );
 
 CREATE TABLE user_roles (
     user_id INTEGER NOT NULL,
-    role_id INTEGER NOT NULL,
-    PRIMARY KEY(user_id, role_id)
+    role_name VARCHAR(50) NOT NULL,
+    PRIMARY KEY(user_id, role_name)
 );
 
 CREATE TABLE master_services (
@@ -135,7 +135,7 @@ ALTER TABLE master_profiles
     ADD FOREIGN KEY (user_id) REFERENCES users (id);
 
 ALTER TABLE master_locations
-    ADD FOREIGN KEY (master_id) REFERENCES master_profiles (id);
+    ADD FOREIGN KEY (master_id) REFERENCES master_profiles (user_id);
 
 ALTER TABLE master_locations
     ADD FOREIGN KEY (location_id) REFERENCES locations (id);
@@ -144,31 +144,19 @@ ALTER TABLE services
     ADD FOREIGN KEY (location_id) REFERENCES locations (id);
 
 ALTER TABLE master_services
-    ADD FOREIGN KEY (master_id) REFERENCES master_profiles (id);
+    ADD FOREIGN KEY (master_id) REFERENCES master_profiles (user_id);
 
 ALTER TABLE master_services
     ADD FOREIGN KEY (service_id) REFERENCES services (id);
 
 ALTER TABLE schedules
-    ADD FOREIGN KEY (master_id) REFERENCES master_profiles (id);
+    ADD FOREIGN KEY (master_id) REFERENCES master_profiles (user_id);
 
 ALTER TABLE schedules
     ADD FOREIGN KEY (location_id) REFERENCES locations (id);
 
 ALTER TABLE schedules
     ADD FOREIGN KEY (created_by_user_id) REFERENCES users (id);
-
-ALTER TABLE bookings
-    ADD FOREIGN KEY (schedule_id) REFERENCES schedules (id);
-
-ALTER TABLE bookings
-    ADD FOREIGN KEY (master_id) REFERENCES master_profiles (id);
-
-ALTER TABLE bookings
-    ADD FOREIGN KEY (location_id) REFERENCES locations (id);
-
-ALTER TABLE bookings
-    ADD FOREIGN KEY (service_id) REFERENCES services (id);
 
 ALTER TABLE bookings
     ADD FOREIGN KEY (client_id) REFERENCES users (id);
@@ -184,7 +172,7 @@ ALTER TABLE booking_sources
     ADD FOREIGN KEY (organization_id) REFERENCES organizations (id);
 
 ALTER TABLE user_roles
-    ADD FOREIGN KEY (role_id) REFERENCES roles (id);
+    ADD FOREIGN KEY (role_name) REFERENCES roles (name);
 
 ALTER TABLE user_roles
     ADD FOREIGN KEY (user_id) REFERENCES users (id);
