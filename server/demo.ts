@@ -1,22 +1,25 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import type { Salon, Slot, Visit } from '../shared/visit.ts';
+import type { CalendarAvailability, Salon, Slot, Visit } from '../shared/visit.ts';
 import { currentAccount, saveRole } from './auth.ts';
 import { db, inTransaction } from './db.ts';
 import { readToken } from './routes.ts';
 
 export const demoRoutes = Router();
 const localNow = `clock_timestamp() AT TIME ZONE 'Europe/Samara'`;
+const calendarNow = `statement_timestamp() AT TIME ZONE 'Europe/Samara'`;
+const firstDay = `(${calendarNow})::date`;
+const lastDay = `(${firstDay} + 13)`;
 const timeUnavailable = { code: 'slot_unavailable', error: 'Это время уже недоступно. Выберите другое окно.' };
 const holdLimit = rateLimit({ windowMs: 600_000, limit: 12, legacyHeaders: false,
   message: { error: 'Слишком много попыток записи. Попробуйте чуть позже.' } });
 
-// Этот запрос используется и для выдачи свободного времени, и для создания брони.
-const slotsSql = `
+const shiftsSql = `
   SELECT s.id AS schedule_id, s.master_id, s.location_id,
     concat_ws(' ', u.first_name, u.last_name) AS master_name,
-    t.start_time, t.start_time + make_interval(mins => v.duration_minutes) AS end_time
+    s.work_date, s.work_date + s.shift_start AS shift_start, s.work_date + s.shift_end AS shift_end,
+    make_interval(mins => v.duration_minutes) AS duration
   FROM schedules s
   JOIN services v ON v.location_id = s.location_id AND v.id = $1
   JOIN master_services ms ON ms.master_id = s.master_id AND ms.service_id = v.id
@@ -24,15 +27,31 @@ const slotsSql = `
   JOIN users u ON u.id = m.user_id
   JOIN locations l ON l.id = s.location_id
   JOIN organizations o ON o.id = l.organization_id AND o.subscription_active
-  CROSS JOIN LATERAL generate_series(s.work_date + s.shift_start,
-    s.work_date + s.shift_end - make_interval(mins => v.duration_minutes),
-    interval '15 minutes') AS t(start_time)
   WHERE s.approval_status = 'approved'
-    AND s.work_date BETWEEN (${localNow})::date AND (${localNow})::date + 13
-    AND t.start_time > (${localNow})
-    AND NOT EXISTS (SELECT 1 FROM active_booking_intervals b WHERE b.master_id = s.master_id
-      AND b.ends_at > t.start_time AND b.starts_at < t.start_time + make_interval(mins => v.duration_minutes))
+    AND s.work_date BETWEEN ${firstDay} AND ${lastDay}
 `;
+
+// Календарь, ближайшие окна и создание брони используют одну проверку доступности.
+function freeSlotsSql(shifts: string) {
+  return `
+    SELECT s.schedule_id, s.master_id, s.location_id, s.master_name,
+      t.start_time, t.start_time + s.duration AS end_time
+    FROM ${shifts} s
+    CROSS JOIN LATERAL generate_series(s.shift_start, s.shift_end - s.duration,
+      interval '15 minutes') AS t(start_time)
+    WHERE t.start_time > (${calendarNow})
+    AND NOT EXISTS (SELECT 1 FROM active_booking_intervals b WHERE b.master_id = s.master_id
+      AND b.ends_at > t.start_time AND b.starts_at < t.start_time + s.duration)
+  `;
+}
+
+function slotListSql(shifts: string) {
+  return `
+    SELECT DISTINCT ON (start_time, master_id) schedule_id AS "scheduleId", master_id AS "masterId", master_name AS "masterName",
+      to_char(start_time, 'YYYY-MM-DD"T"HH24:MI:SS') AS "startsAt"
+    FROM (${freeSlotsSql(shifts)}) slots ORDER BY start_time, master_id, schedule_id
+  `;
+}
 
 const visitSql = `
   SELECT b.id, o.name AS salon, l.address, v.name AS service, v.price, v.duration_minutes AS duration,
@@ -79,12 +98,23 @@ demoRoutes.get('/salons', async (_request, response) => {
 demoRoutes.get('/slots', async (request, response) => {
   const serviceId = typeof request.query.service === 'string' ? Number(request.query.service) : NaN;
   if (!validId(serviceId)) return response.status(400).json({ error: 'Выберите услугу.' });
-  const { rows } = await db.query<Slot>(`
-    SELECT DISTINCT ON (start_time, master_id) schedule_id AS "scheduleId", master_id AS "masterId", master_name AS "masterName",
-      to_char(start_time, 'YYYY-MM-DD"T"HH24:MI:SS') AS "startsAt"
-    FROM (${slotsSql}) slots ORDER BY start_time, master_id, schedule_id
-  `, [serviceId]);
+  const { rows } = await db.query<Slot>(slotListSql(`(${shiftsSql})`), [serviceId]);
   response.json(rows);
+});
+
+demoRoutes.get('/calendar', async (request, response) => {
+  const serviceId = typeof request.query.service === 'string' ? Number(request.query.service) : NaN;
+  if (!validId(serviceId)) return response.status(400).json({ error: 'Выберите услугу.' });
+  const { rows: [calendar] } = await db.query<CalendarAvailability>(`
+    WITH shifts AS (${shiftsSql})
+    SELECT to_char(${firstDay}, 'YYYY-MM-DD') AS "firstDay", to_char(${lastDay}, 'YYYY-MM-DD') AS "lastDay",
+      COALESCE((SELECT json_agg(day ORDER BY day.date, day."masterName", day."masterId") FROM (
+        SELECT DISTINCT to_char(work_date, 'YYYY-MM-DD') AS date, master_id AS "masterId", master_name AS "masterName"
+        FROM shifts
+      ) day), '[]'::json) AS shifts,
+      COALESCE((SELECT json_agg(slot ORDER BY slot."startsAt", slot."masterId") FROM (${slotListSql('shifts')}) slot), '[]'::json) AS slots
+  `, [serviceId]);
+  response.json(calendar);
 });
 
 demoRoutes.post('/hold', holdLimit, async (request, response) => {
@@ -100,7 +130,8 @@ demoRoutes.post('/hold', holdLimit, async (request, response) => {
         status, hold_token_hash, source_id)
       SELECT schedule_id, master_id, location_id, $1, start_time, end_time, 'reserved', $4,
         (SELECT id FROM booking_sources WHERE name = $5 AND organization_id IS NULL)
-      FROM (${slotsSql}) slots WHERE schedule_id = $2 AND to_char(start_time, 'YYYY-MM-DD"T"HH24:MI:SS') = $3
+      FROM (${freeSlotsSql(`(${shiftsSql})`)}) slots
+      WHERE schedule_id = $2 AND to_char(start_time, 'YYYY-MM-DD"T"HH24:MI:SS') = $3
       RETURNING reserved_until AS "expiresAt"
     `, [serviceId, scheduleId, startsAt, tokenHash(token), source === 'qr' ? 'qr' : 'website']);
     if (hold) return response.status(201).json({ token, expiresAt: hold.expiresAt });

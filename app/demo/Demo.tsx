@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { Account } from '../../shared/account.ts';
 import { roleLabels, type Role } from '../../shared/roles.ts';
 import type { Hold, Salon, Service, Slot, Visit } from '../../shared/visit.ts';
-import { addAccountRole, ApiError, confirmVisit, holdSlot, loadAccount, loadSalons, loadSlots, logout, myVisits, releaseHold } from '../api.ts';
+import { addAccountRole, ApiError, confirmVisit, holdSlot, loadAccount, loadSalons, logout, myVisits, releaseHold } from '../api.ts';
+import { BookingCalendar } from './Calendar.tsx';
 import { Back, Details, Primary, Progress, type VisitDetails } from './Controls.tsx';
 import { clockLabel, dayLabel, priceLabel } from './format.ts';
 import { Icon } from './Map.tsx';
@@ -29,27 +30,6 @@ function visitPreview({ salon, service, slot }: Choice): VisitDetails {
 function BookingTime({ choice, version, busy, onSelect, onChangeService, onNext }: {
   choice: Choice; version: number; busy: boolean; onSelect: (slot?: Slot) => void; onChangeService: () => void; onNext: () => void;
 }) {
-  const [slots, setSlots] = useState<Slot[] | null>(null);
-  const [day, setDay] = useState(choice.slot?.startsAt.slice(0, 10) ?? '');
-  const [master, setMaster] = useState(choice.slot?.masterId);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let active = true;
-    setSlots(null);
-    setError('');
-    loadSlots(choice.service.id).then((values) => { if (active) setSlots(values); })
-      .catch((problem: Error) => { if (active) setError(problem.message); });
-    return () => { active = false; };
-  }, [choice.service.id, version]);
-
-  const masters = new Map((slots ?? []).map((slot) => [slot.masterId, slot.masterName]));
-  const masterId = master && masters.has(master) ? master : masters.keys().next().value;
-  const times = (slots ?? []).filter((slot) => slot.masterId === masterId);
-  const days = [...new Set(times.map((slot) => slot.startsAt.slice(0, 10)))];
-  const activeDay = days.includes(day) ? day : days[0];
-  const selected = choice.slot;
-  const selectionAvailable = times.some((slot) => slot.startsAt === selected?.startsAt && slot.scheduleId === selected.scheduleId);
-
   return <section className="time-stage">
     <h1>Выберите время</h1><p className="subtitle">Запись в салон «{choice.salon.name}»</p>
     <div className="panel selected-service">
@@ -57,21 +37,7 @@ function BookingTime({ choice, version, busy, onSelect, onChangeService, onNext 
         <p className="muted">{choice.service.duration} мин</p></div><strong className="price">{priceLabel(choice.service.price)}</strong></div>
       <Back text="Сменить услугу" onClick={onChangeService} />
     </div>
-    <div className="panel schedule">
-      {masters.size > 1 && <label className="field">Мастер<select value={masterId} onChange={(event) => {
-        setMaster(Number(event.target.value)); setDay(''); onSelect(undefined);
-      }}>{[...masters].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}
-      <div className="spread"><h2>{activeDay ? dayLabel(activeDay) : 'Свободное время'}</h2><span className="muted">По времени Самары</span></div>
-      {days.length > 1 && <div className="filters">{days.map((date) => <button key={date} aria-pressed={date === activeDay}
-        onClick={() => { setDay(date); onSelect(undefined); }}>{dayLabel(date)}</button>)}</div>}
-      <div className="time-options">{times.filter((slot) => slot.startsAt.startsWith(activeDay)).map((slot) => <button
-        key={`${slot.scheduleId}-${slot.startsAt}`} aria-pressed={selected?.startsAt === slot.startsAt && selected.scheduleId === slot.scheduleId}
-        onClick={() => onSelect(slot)}>{clockLabel(slot.startsAt)}</button>)}</div>
-      {slots === null && !error && <p className="muted">Загрузка свободных окон…</p>}
-      {slots?.length === 0 && <p className="muted">Свободных окон пока нет.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-    </div>
-    <div className="page-action"><Primary disabled={busy || !selectionAvailable} onClick={onNext}>Продолжить</Primary></div>
+    <BookingCalendar service={choice.service} selected={choice.slot} version={version} busy={busy} onSelect={onSelect} onNext={onNext} />
   </section>;
 }
 

@@ -98,7 +98,49 @@ html body { overflow: visible; }
 .demo .progress li.current { border-color: var(--brand); color: var(--brand); font-weight: 800; }
 .demo .progress li.complete { border-color: var(--lime); }
 .demo .selected-service, .demo .schedule, .demo .signin-fields { margin-top: 19px; display: grid; gap: 13px; padding: 24px; }
-.demo .schedule .time-options button { min-width: 96px; min-height: 47px; }
+.demo .booking-calendar { container-type: inline-size; display: grid; gap: 9px; }
+.demo .calendar-toolbar, .demo .calendar-nav, .demo .calendar-switch, .demo .calendar-legend, .demo .calendar-legend li {
+  display: flex; align-items: center; gap: 8px;
+}
+.demo .calendar-toolbar { justify-content: space-between; flex-wrap: wrap; }
+.demo .calendar-nav h2 { font-size: 15px; }
+.demo .calendar-nav button, .demo .calendar-switch button {
+  min-height: 34px; background: white; border: 1px solid var(--line); border-radius: 9px;
+}
+.demo .calendar-nav button { width: 34px; color: var(--brand); font-size: 22px; line-height: 1; }
+.demo .calendar-switch { gap: 3px; padding: 3px; background: var(--paper); border-radius: 10px; }
+.demo .calendar-switch button { padding: 4px 9px; border-color: transparent; background: transparent; font-size: 13px; }
+.demo .calendar-switch button[aria-pressed=true] { border-color: var(--line); background: white; color: var(--brand); font-weight: 700; }
+.demo .calendar-legend { flex-wrap: wrap; column-gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.demo .calendar-legend li { gap: 5px; }
+.demo .booking-calendar [data-tone=available] { --tone: var(--brand); --tint: var(--lavender); }
+.demo .booking-calendar [data-tone=busy] { --tone: #9c3450; --tint: #f9e6ed; }
+.demo .booking-calendar [data-tone=closed] { --tone: #666170; --tint: #f1f0f3; }
+.demo .calendar-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--tone); }
+.demo .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.demo .calendar-weekdays { color: var(--muted); font-size: 12px; text-align: center; }
+.demo .calendar-day {
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 4px;
+  min-width: 0; min-height: 58px; padding: 6px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--tint, var(--paper)); text-align: left;
+}
+.demo .calendar-day:not(:disabled):hover { border-color: var(--tone); }
+.demo .calendar-day[aria-pressed=true] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.demo .calendar-chip { display: flex; align-items: center; gap: 3px; color: var(--tone); font-size: 10px; line-height: 1.15; font-weight: 700; }
+.demo .calendar-details { display: grid; gap: 9px; border-top: 1px solid var(--line); padding-top: 12px; }
+.demo .calendar-details .spread { flex-wrap: wrap; gap: 5px 8px; }
+.demo .calendar-windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.demo .calendar-windows button {
+  display: grid; gap: 2px; width: 100%; min-height: 49px; padding: 6px 9px; text-align: left;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--lavender); color: var(--brand);
+}
+.demo .calendar-windows button span { font-size: 12px; }
+.demo .calendar-windows button:hover { border-color: var(--brand); }
+.demo .calendar-windows button[aria-pressed=true] { border-color: var(--brand); background: var(--brand); color: white; }
+@container (max-width: 470px) {
+  .demo .calendar-day { align-items: center; min-height: 48px; padding: 5px 2px; }
+  .demo .calendar-cell-label { display: none; }
+}
 .demo .page-action { margin-top: 20px; }
 .demo .stage .page-action .primary { min-width: 230px; }
 .demo .details { display: grid; gap: 12px; }

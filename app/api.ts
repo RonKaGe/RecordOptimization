@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { Account, Registration } from '../shared/account.ts';
 import type { Role } from '../shared/roles.ts';
-import type { Hold, Salon, Slot, Visit } from '../shared/visit.ts';
+import type { CalendarAvailability, Hold, Salon, Slot, Visit } from '../shared/visit.ts';
 
 const isWeb = Platform.OS === 'web';
 const tokenKey = 'record_session';
@@ -73,6 +73,10 @@ export function loadSalons() {
 
 export function loadSlots(serviceId: number) {
   return request<Slot[]>(`slots?service=${serviceId}`, undefined, 'demo');
+}
+
+export function loadCalendar(serviceId: number) {
+  return request<CalendarAvailability>(`calendar?service=${serviceId}`, undefined, 'demo');
 }
 
 export function holdSlot(serviceId: number, slot: Slot, fromQr: boolean) {
