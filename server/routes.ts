@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import validator from 'validator';
-import type { Registration } from '../shared/account.ts';
+import { fitsPhoneDigitLimit, registrationLimits, type Registration } from '../shared/account.ts';
 import { isCyrillicName } from '../shared/names.ts';
 import { isRole } from '../shared/roles.ts';
 import { addRole, currentAccount, requestCode, sessionAge, signOut, verifyCode } from './auth.ts';
@@ -32,7 +32,7 @@ function readEmail(value: unknown) {
   return email.length <= 254 && validator.isEmail(email) ? email : null;
 }
 
-function readToken(request: Request): string | undefined {
+export function readToken(request: Request): string | undefined {
   const authorization = request.get('authorization');
   if (authorization?.startsWith('Bearer ')) return authorization.slice(7);
   return request.cookies[sessionCookie];
@@ -72,17 +72,31 @@ authRoutes.post('/verify', async (request, response) => {
     const firstName = cleanText(profile.firstName).normalize('NFC');
     const lastName = cleanText(profile.lastName).normalize('NFC');
     const middleName = cleanText(profile.middleName).normalize('NFC');
-    const phone = parsePhoneNumberFromString(cleanText(profile.phone), { defaultCountry: 'RU', extract: false });
-    if (!firstName || !lastName || [firstName, lastName, middleName].some((name) => name.length > 100)) {
-      return response.status(400).json({ error: 'Введи имя и фамилию. Для каждого поля ФИО доступно до 100 символов.' });
+    if (!firstName || !lastName) {
+      return response.status(400).json({ error: 'Введи имя и фамилию.' });
+    }
+    if (firstName.length > registrationLimits.name || lastName.length > registrationLimits.name) {
+      return response.status(400).json({ error: `Имя и фамилия могут содержать до ${registrationLimits.name} символов каждое.` });
+    }
+    if (middleName.length > registrationLimits.middleName) {
+      return response.status(400).json({ error: `Отчество может содержать до ${registrationLimits.middleName} символов.` });
     }
     if (typeof (profile.middleName ?? '') !== 'string'
       || !isCyrillicName(firstName) || !isCyrillicName(lastName) || (middleName && !isCyrillicName(middleName))) {
       return response.status(400).json({ error: 'В ФИО допустимы буквы кириллицы и дефис между частями слова.' });
     }
+    const phoneText = cleanText(profile.phone);
+    if (!fitsPhoneDigitLimit(phoneText)) {
+      return response.status(400).json({ error: `Номер телефона может содержать до ${registrationLimits.phoneDigits} цифр.` });
+    }
+    const phone = parsePhoneNumberFromString(phoneText, { defaultCountry: 'RU', extract: false });
     if (!phone?.isValid()) return response.status(400).json({ error: 'Введи корректный номер телефона.' });
+    const phoneDigits = phone.number.slice(1);
+    if (phoneDigits.length !== registrationLimits.phoneDigits) {
+      return response.status(400).json({ error: `Номер телефона с кодом страны должен содержать ${registrationLimits.phoneDigits} цифр.` });
+    }
     if (!isRole(profile.role)) return response.status(400).json({ error: 'Выбери роль.' });
-    registration = { firstName, lastName, middleName, phone: phone.number, role: profile.role };
+    registration = { firstName, lastName, middleName, phone: phoneDigits, role: profile.role };
   }
 
   const result = await verifyCode(email, code, registration);

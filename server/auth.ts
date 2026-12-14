@@ -50,7 +50,9 @@ export async function requestCode(email: string) {
 
 async function findAccount(connection: Pick<PoolClient, 'query'>, userId: number) {
   const { rows: [account] } = await connection.query<Account>(`
-    SELECT users.id, users.email, users.phone, users.first_name AS "firstName",
+    SELECT users.id, users.email,
+      CASE WHEN users.phone ~ '^[0-9]+$' THEN '+' || users.phone ELSE users.phone END AS phone,
+      users.first_name AS "firstName",
       users.last_name AS "lastName", users.middle_name AS "middleName",
       ARRAY(
         SELECT roles.name FROM roles
@@ -63,7 +65,7 @@ async function findAccount(connection: Pick<PoolClient, 'query'>, userId: number
   return account;
 }
 
-async function saveRole(client: PoolClient, userId: number, role: Role) {
+export async function saveRole(client: PoolClient, userId: number, role: Role) {
   await client.query(`
     INSERT INTO user_roles (user_id, role_id)
     SELECT $1, id FROM roles WHERE name = $2

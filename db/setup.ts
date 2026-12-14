@@ -9,8 +9,10 @@ try {
     const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8');
     await db.query(schema);
   }
-  const migration = await readFile(new URL('./migrations/001_email_auth.sql', import.meta.url), 'utf8');
-  await db.query(migration);
+  for (const name of ['001_email_auth.sql', '002_phone_digits.sql', '003_samara_demo.sql']) {
+    const migration = await readFile(new URL(`./migrations/${name}`, import.meta.url), 'utf8');
+    await db.query(migration);
+  }
   console.log('Таблицы регистрации готовы.');
 } finally {
   await db.end();

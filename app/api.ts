@@ -2,25 +2,26 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { Account, Registration } from '../shared/account.ts';
 import type { Role } from '../shared/roles.ts';
+import type { Hold, Salon, Slot, Visit } from '../shared/visit.ts';
 
 const isWeb = Platform.OS === 'web';
 const tokenKey = 'record_session';
 const apiUrl = isWeb ? '' : process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
 }
 
-async function request<T>(path: string, body?: object): Promise<T> {
+async function request<T>(path: string, body?: object, section = 'auth'): Promise<T> {
   if (apiUrl === undefined) throw new Error('Укажи EXPO_PUBLIC_API_URL в файле .env.');
   const token = isWeb ? null : await SecureStore.getItemAsync(tokenKey);
   const headers: Record<string, string> = {};
   if (body) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(`${apiUrl}/api/auth/${path}`, {
+  const response = await fetch(`${apiUrl}/api/${section}/${path}`, {
     method: body ? 'POST' : 'GET',
     headers,
     body: body ? JSON.stringify(body) : undefined,
@@ -64,4 +65,30 @@ export async function addAccountRole(role: Role) {
 export async function logout() {
   await request('logout', {});
   if (!isWeb) await SecureStore.deleteItemAsync(tokenKey);
+}
+
+export function loadSalons() {
+  return request<Salon[]>('salons', undefined, 'demo');
+}
+
+export function loadSlots(serviceId: number) {
+  return request<Slot[]>(`slots?service=${serviceId}`, undefined, 'demo');
+}
+
+export function holdSlot(serviceId: number, slot: Slot, fromQr: boolean) {
+  return request<Hold>('hold', {
+    serviceId, scheduleId: slot.scheduleId, startsAt: slot.startsAt, source: fromQr ? 'qr' : 'website',
+  }, 'demo');
+}
+
+export function confirmVisit(token: string) {
+  return request<Visit>('confirm', { token }, 'demo');
+}
+
+export function releaseHold(token: string) {
+  return request('release', { token }, 'demo');
+}
+
+export function myVisits() {
+  return request<Visit[]>('mine', undefined, 'demo');
 }
