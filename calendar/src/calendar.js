@@ -19,6 +19,7 @@ export const signedInMaster = 'alina';
 export const demoClient = { id: 'maria', name: 'Мария Тестовая', phone: '+70000000003' };
 export const demoNow = { date: '2026-12-07', minute: 660 };
 export const demoSmsCode = '123456';
+export const bookingConflict = 'Это время уже недоступно. Выбери другое окно или услугу.';
 export const anyMaster = 'any';
 export const initialDate = '2026-12-08';
 export const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -56,7 +57,8 @@ export const timeRange = (start, end) => `${clock(start)}–${clock(end)}`;
 export const duration = ({ start, end }) => end - start;
 export const shiftLabel = (shift) => shift ? timeRange(shift.start, shift.end) : 'Нет смены';
 export const shiftKey = (person, point, date) => `${person}|${point}|${date}`;
-export const ownVisit = (visit) => visit.client.id === demoClient.id;
+export const clientIdForPhone = (phone) => phone === demoClient.phone ? demoClient.id : `phone:${phone}`;
+export const ownVisit = (visit, clientId = demoClient.id) => visit.client.id === clientId;
 export const loadTone = (load) => load < 50 ? 'low' : load < 80 ? 'medium' : 'high';
 export const pointLabel = (id) => `${locations[id].organization} · ${locations[id].name}`;
 export const pointMasters = (id) => Object.keys(masters).filter((person) => masters[person].locations.includes(id));
@@ -101,9 +103,9 @@ export function minutesUntil(date, start) {
   return (asDate(date) - asDate(demoNow.date)) / 60000 + start - demoNow.minute;
 }
 
-export function canChangeVisit(visit, role, point, person) {
+export function canChangeVisit(visit, role, point, person, clientId) {
   if (!visit || minutesUntil(visit.date, visit.start) <= 0) return false;
-  if (role === 'client') return ownVisit(visit) && minutesUntil(visit.date, visit.start) >= 1440;
+  if (role === 'client') return ownVisit(visit, clientId) && minutesUntil(visit.date, visit.start) >= 1440;
   return (role === 'master' || role === 'admin') && visit.locationId === point && visit.masterId === person;
 }
 
@@ -221,6 +223,22 @@ export function nearestStart(windows, wanted, minutes) {
   return nearest;
 }
 
+export function shiftPointConflict(model, date, locationId, masterId, proposedShift, ignoredRequestId) {
+  for (const point of masters[masterId].locations) {
+    if (point === locationId) continue;
+    const shift = getShift(model.shifts, date, point, masterId);
+    const overlap = shift && intersect(proposedShift, shift);
+    if (overlap) return `Пересечение ${shiftLabel(overlap)} со сменой в точке «${locations[point].name}» (${shiftLabel(shift)}).`;
+    const proposed = model.requests
+      .filter((request) => request.id !== ignoredRequestId && request.status === 'pending'
+        && request.masterId === masterId && request.locationId === point)
+      .flatMap((request) => request.changes)
+      .find((change) => change.date === date && change.after && intersect(proposedShift, change.after));
+    if (proposed) return `Смена в точке «${locations[point].name}» (${shiftLabel(proposed.after)}) пересекается с твоей сменой и уже на согласовании.`;
+  }
+  return '';
+}
+
 export function scheduleConflicts(model, request) {
   const conflicts = [];
   for (const { date, after } of request.changes) {
@@ -235,11 +253,8 @@ export function scheduleConflicts(model, request) {
       }
     }
     if (!after) continue;
-    for (const point of masters[request.masterId].locations.filter((id) => id !== request.locationId)) {
-      const shift = getShift(model.shifts, date, point, request.masterId);
-      const overlap = shift && intersect(after, shift);
-      if (overlap) conflicts.push(`${label}: пересечение ${shiftLabel(overlap)} со сменой в точке «${locations[point].name}».`);
-    }
+    const conflict = shiftPointConflict(model, date, request.locationId, request.masterId, after, request.id);
+    if (conflict) conflicts.push(`${label}. ${conflict}`);
   }
   return conflicts;
 }

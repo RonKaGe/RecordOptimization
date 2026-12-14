@@ -22,10 +22,10 @@ export function Chip({ tone, children }) {
   return <span className="chip" data-tone={tone}><span className="dot" aria-hidden="true" /><span className="cell-label">{children}</span></span>;
 }
 
-function DayTile({ date, selected, view, day, role, serviceId, onSelect }) {
+function DayTile({ date, selected, view, day, role, clientId, serviceId, onSelect }) {
   const client = role === 'client';
   const outside = view === 'month' && monthNumber(date) !== monthNumber(selected);
-  const mine = client && day.visits.some(ownVisit);
+  const mine = client && day.visits.some((visit) => ownVisit(visit, clientId));
   const access = eligibleWindows(day, role, serviceId).length ? 'Есть окна' : 'Нет окон';
   const clientTone = access === 'Есть окна' ? 'available' : 'busy';
   const tone = !day.shift ? 'closed' : client ? clientTone : loadTone(day.load);
@@ -42,11 +42,11 @@ function DayTile({ date, selected, view, day, role, serviceId, onSelect }) {
   );
 }
 
-function DayDetails({ date, day, role, person, serviceId, message, onBook, onVisit }) {
+function DayDetails({ date, day, role, person, clientId, serviceId, message, onBook, onVisit }) {
   const client = role === 'client';
   const any = person === anyMaster;
   const windows = eligibleWindows(day, role, serviceId);
-  const visits = client ? day.visits.filter(ownVisit) : day.visits;
+  const visits = client ? day.visits.filter((visit) => ownVisit(visit, clientId)) : day.visits;
   const rows = [
     ...windows.map((window) => ({
       ...window, type: 'window', title: 'Свободно', tone: 'available',
@@ -100,7 +100,7 @@ function DayDetails({ date, day, role, person, serviceId, message, onBook, onVis
   );
 }
 
-export function Calendar({ model, date, view, role, point, person, serviceId, message, onSelect, onView, onBook, onVisit }) {
+export function Calendar({ model, date, view, role, point, person, clientId, serviceId, message, onSelect, onView, onBook, onVisit }) {
   const byMonth = view === 'month';
   const legend = role === 'client' ? clientLegend : staffLegend;
   const heading = byMonth ? monthLabel(date) : weekLabel(mondayOf(date));
@@ -125,18 +125,18 @@ export function Calendar({ model, date, view, role, point, person, serviceId, me
         <div className="grid" id="calendar-grid" data-view={view}>
           {periodDays(date, view).map((day) => (
             <DayTile key={day} date={day} selected={date} view={view} day={calendarDay(model, day, point, person)}
-              role={role} serviceId={serviceId} onSelect={onSelect} />
+              role={role} clientId={clientId} serviceId={serviceId} onSelect={onSelect} />
           ))}
         </div>
       </section>
       <DayDetails date={date} day={calendarDay(model, date, point, person)} role={role} person={person}
-        serviceId={serviceId} message={message} onBook={onBook} onVisit={onVisit} />
+        clientId={clientId} serviceId={serviceId} message={message} onBook={onBook} onVisit={onVisit} />
     </div>
   );
 }
 
-export function MyVisits({ visits, message, onVisit }) {
-  const upcoming = visits.filter((visit) => ownVisit(visit) && minutesUntil(visit.date, visit.start) > 0)
+export function MyVisits({ visits, clientId, message, onVisit }) {
+  const upcoming = visits.filter((visit) => ownVisit(visit, clientId) && minutesUntil(visit.date, visit.start) > 0)
     .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
 
   return (

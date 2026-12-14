@@ -153,6 +153,7 @@ select:disabled { opacity: 1; color: var(--muted); }
 .schedule-form { gap: 0; }
 .schedule-row { display: grid; grid-template-columns: minmax(116px, 1fr) minmax(94px, .7fr) 92px repeat(2, minmax(90px, .55fr)); align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .schedule-row:last-child { border-bottom: 1px solid var(--line); }
+.shift-error { grid-column: 1 / -1; margin: 0; }
 .shift-check { display: flex; align-items: center; gap: 6px; }
 .schedule-form .shift-check input { width: 17px; min-height: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 .schedule-row input[type='time'] { min-height: 38px; padding: 4px 8px; }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  bookingWindows, canChangeVisit, clock, dateLabel, demoClient, demoNow, demoSmsCode, isFree,
+  bookingConflict, bookingWindows, canChangeVisit, clock, dateLabel, demoNow, demoSmsCode, isFree,
   locations, masters, minutesUntil, nearestStart, normalizePhone, parseTime, pointLabel,
   serviceLabel, services, timeRange,
 } from './calendar.js';
@@ -40,16 +40,25 @@ function VisitFacts({ visit, includeMaster = true, includeClient = false, includ
   ))}</dl>;
 }
 
-export function VisitModal({ visit, role, point, person, onClose, onMove, onCancel }) {
+export function VisitModal({ visit, exists, role, point, person, clientId, onClose, onMove, onCancel }) {
   const client = role === 'client';
   const remaining = minutesUntil(visit.date, visit.start);
-  const modifiable = canChangeVisit(visit, role, point, person);
+  const modifiable = exists && canChangeVisit(visit, role, point, person, clientId);
   const urgent = client && remaining > 0 && remaining < 1440;
   const [confirm, setConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function cancel() {
+    setSaving(true);
+    setError(await onCancel(visit));
+    setSaving(false);
+  }
 
   return (
     <Modal title={client ? 'Моя запись' : 'Запись клиента'} onClose={onClose}>
       <VisitFacts visit={visit} includeMaster={client} includeClient={!client} />
+      {!exists && <p className="feedback checkout-error" role="status">Запись уже отменена.</p>}
       {remaining <= 0 && <p className="day-meta">Время начала визита уже наступило.</p>}
       {urgent && <>
         <p className="day-meta">До визита меньше 24 часов. Для переноса или отмены позвони мастеру.</p>
@@ -58,9 +67,10 @@ export function VisitModal({ visit, role, point, person, onClose, onMove, onCanc
       {modifiable && (confirm ? <>
         <p className="day-meta">Отменить визит? Время снова станет доступно для записи.</p>
         <div className="visit-actions">
-          <button type="button" className="primary" onClick={() => onCancel(visit)}>Подтвердить отмену</button>
-          <button type="button" className="plain-action" onClick={() => setConfirm(false)}>Оставить запись</button>
+          <button type="button" className="primary" disabled={saving} onClick={cancel}>Подтвердить отмену</button>
+          <button type="button" className="plain-action" disabled={saving} onClick={() => setConfirm(false)}>Оставить запись</button>
         </div>
+        <p className="feedback checkout-error" role="status">{error}</p>
       </> : (
         <div className="visit-actions">
           <button type="button" className="primary" onClick={() => onMove(visit)}>Перенести запись</button>
@@ -90,6 +100,8 @@ export function BookingModal({ model, draft, role, onClose, onSave, onCheckout }
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const modelAtOpen = useRef(model);
   const start = parseTime(startText);
   const minutes = services[serviceId].minutes;
   const windows = bookingWindows(model, date, draft.locationId, draft.masterId, old);
@@ -97,10 +109,12 @@ export function BookingModal({ model, draft, role, onClose, onSave, onCheckout }
   const same = old && old.date === date && old.start === start;
   const candidate = valid ? null : nearestStart(windows, start ?? windows[0]?.start ?? 0, minutes);
   const suggestion = candidate !== null && !(old && old.date === date && old.start === candidate);
+  const selectionWasFree = !valid && isFree(bookingWindows(modelAtOpen.current, date, draft.locationId, draft.masterId, old), start, minutes);
+  const lostSelection = selectionWasFree || (draft.fromCheckout && serviceId === draft.serviceId && start === draft.start && !valid);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (!valid || same) return;
+    if (!valid || same || saving) return;
     const appointment = { date, start, end: start + minutes, serviceId, locationId: draft.locationId, masterId: draft.masterId };
     if (clientNew) {
       onCheckout(appointment);
@@ -111,7 +125,9 @@ export function BookingModal({ model, draft, role, onClose, onSave, onCheckout }
       setError(!name.trim() ? 'Введи имя клиента.' : 'Введи 10 цифр номера или номер с +7.');
       return;
     }
-    setError(onSave(appointment, old, manual ? { name: name.trim(), phone: normalized } : null));
+    setSaving(true);
+    setError(await onSave(appointment, old, manual ? { name: name.trim(), phone: normalized } : null));
+    setSaving(false);
   }
 
   const dateHint = old ? `Текущий визит: ${dateLabel(old.date)}, ${timeRange(old.start, old.end)}` : dateLabel(draft.date);
@@ -119,40 +135,42 @@ export function BookingModal({ model, draft, role, onClose, onSave, onCheckout }
   let availabilityError = '';
   if (same) availabilityError = 'Для переноса выбери другую дату или время.';
   else if (!date || (old && date < demoNow.date)) availabilityError = 'Укажи будущую дату визита.';
+  else if (lostSelection) availabilityError = bookingConflict;
   else if (candidate === null && !valid) availabilityError = 'На этот день нет окна такой длительности.';
   else if (start !== null && !valid) availabilityError = 'Услуга не помещается в это время.';
 
   return (
-    <Modal title={old ? 'Перенос записи' : manual ? 'Ручная запись' : 'Выберите время'} onClose={onClose}
+    <Modal title={old ? 'Перенос записи' : manual ? 'Ручная запись' : 'Услуга и время'} onClose={onClose}
       beforeHeading={clientNew && <BookingSteps stage="time" />}>
       <p className="day-meta">{dateHint}</p>
       <p className="day-meta">{masters[draft.masterId].name} · {pointLabel(draft.locationId)}</p>
       <form onSubmit={submit}>
-        <label>Услуга<select value={serviceId} disabled={!manual} onChange={(event) => { setService(event.target.value); setError(''); }}>
+        <label>Услуга<select value={serviceId} disabled={Boolean(old) || saving} onChange={(event) => { setService(event.target.value); setError(''); }}>
           {Object.entries(services).map(([id, service]) => <option key={id} value={id}>{serviceLabel(service)}</option>)}
         </select></label>
-        {old && <label>Новая дата<input type="date" min={demoNow.date} value={date} required onInput={(event) => { setDate(event.currentTarget.value); setError(''); }} /></label>}
-        <label>Начало<input type="time" step="60" value={startText} aria-describedby="booking-hint" required
+        {old && <label>Новая дата<input type="date" min={demoNow.date} value={date} required disabled={saving} onInput={(event) => { setDate(event.currentTarget.value); setError(''); }} /></label>}
+        <label>Начало<input type="time" step="60" value={startText} aria-describedby="booking-hint" required disabled={saving}
           onInput={(event) => { setStartText(event.currentTarget.value); setError(''); }} /></label>
         <p id="booking-hint" className="booking-hint">{intervalHint}</p>
-        {suggestion && <button className="suggestion" type="button" onClick={() => { setStartText(clock(candidate)); setError(''); }}>Выбрать {clock(candidate)}</button>}
+        {suggestion && <button className="suggestion" type="button" disabled={saving} onClick={() => { setStartText(clock(candidate)); setError(''); }}>Выбрать {clock(candidate)}</button>}
         {manual && <>
           <label>Имя клиента<input maxLength={80} required placeholder="Например, Мария" value={name} onChange={(event) => { setName(event.target.value); setError(''); }} /></label>
           <label>Тестовый телефон<input type="tel" maxLength={24} required placeholder="+7 000 000-00-03" value={phone} onChange={(event) => { setPhone(event.target.value); setError(''); }} /></label>
         </>}
         <p className="feedback checkout-error" role="status">{error || availabilityError}</p>
-        <button className="primary" type="submit" disabled={!valid || same}>{old ? 'Сохранить перенос' : manual ? 'Записать клиента' : 'Продолжить'}</button>
+        <button className="primary" type="submit" disabled={!valid || same || saving}>{old ? 'Сохранить перенос' : manual ? 'Записать клиента' : 'Продолжить'}</button>
       </form>
     </Modal>
   );
 }
 
-export function CheckoutModal({ appointment, onClose, onBack, onConfirm, onDone }) {
+export function CheckoutModal({ model, appointment, onClose, onBack, onConfirm, onDone }) {
   const [stage, setStage] = useState('phone');
   const [phoneInput, setPhoneInput] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const phoneRef = useRef(null);
   const codeRef = useRef(null);
   useEffect(() => {
@@ -160,9 +178,13 @@ export function CheckoutModal({ appointment, onClose, onBack, onConfirm, onDone 
     if (stage === 'code') codeRef.current?.focus();
   }, [stage]);
   const done = stage === 'done';
+  const { date, locationId, masterId, start, end } = appointment;
+  const available = isFree(bookingWindows(model, date, locationId, masterId), start, end - start);
+  const unavailable = !done && !saving && !available;
 
   function obtainCode(event) {
     event.preventDefault();
+    if (!available) return;
     const normalized = normalizePhone(phoneInput);
     if (!normalized) {
       setError('Введи 10 цифр номера или номер с +7.');
@@ -174,13 +196,16 @@ export function CheckoutModal({ appointment, onClose, onBack, onConfirm, onDone 
     setStage('code');
   }
 
-  function confirm(event) {
+  async function confirm(event) {
     event.preventDefault();
+    if (!available || saving) return;
     if (code !== demoSmsCode) {
       setError('Код не подошёл. Проверь цифры и попробуй ещё раз.');
       return;
     }
-    const reason = onConfirm(appointment, { ...demoClient, phone });
+    setSaving(true);
+    const reason = await onConfirm(appointment, { phone });
+    setSaving(false);
     if (reason) { setError(reason); return; }
     setStage('done');
   }
@@ -197,7 +222,6 @@ export function CheckoutModal({ appointment, onClose, onBack, onConfirm, onDone 
         <form id="checkout-phone-form" onSubmit={obtainCode}>
           <label>Мобильный телефон<input ref={phoneRef} type="tel" autoComplete="tel" maxLength={24} required placeholder="+7 000 000-00-03"
             value={phoneInput} onChange={(event) => { setPhoneInput(event.target.value); setError(''); }} /></label>
-          <p className="feedback checkout-error" role="status">{error}</p>
         </form>
       </div>}
       {stage === 'code' && <div className="checkout-card">
@@ -209,19 +233,19 @@ export function CheckoutModal({ appointment, onClose, onBack, onConfirm, onDone 
             <div className="otp-digits" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span key={index}>{code[index]}</span>)}</div>
           </div>
           <p className="day-meta" id="checkout-code-hint">В демо введи код {demoSmsCode}.</p>
-          <p className="feedback checkout-error" role="status">{error}</p>
-          <button className="checkout-link" type="button" onClick={() => { setStage('phone'); setError(''); }}>Изменить номер</button>
+          <button className="checkout-link" type="button" disabled={saving} onClick={() => { setStage('phone'); setError(''); }}>Изменить номер</button>
         </form>
       </div>}
       <section className="checkout-card" aria-labelledby="checkout-details-title">
         <h3 id="checkout-details-title">Детали визита</h3>
         <VisitFacts visit={appointment} includeDuration className="checkout-facts" />
       </section>
-      {stage === 'phone' && <div className="checkout-actions">
-        <button type="submit" form="checkout-phone-form" className="primary">Получить код</button>
-        <button type="button" className="checkout-link" onClick={onBack}>К выбору времени</button>
+      {!done && <p className="feedback checkout-error" role="status">{unavailable ? bookingConflict : error}</p>}
+      {!done && <div className="checkout-actions">
+        <button type="submit" form={stage === 'phone' ? 'checkout-phone-form' : 'checkout-code-form'} className="primary"
+          disabled={!available || saving}>{stage === 'phone' ? 'Получить код' : 'Подтвердить запись'}</button>
+        <button type="button" className="checkout-link" disabled={saving} onClick={onBack}>К выбору услуги и времени</button>
       </div>}
-      {stage === 'code' && <div className="checkout-actions"><button type="submit" form="checkout-code-form" className="primary">Подтвердить запись</button></div>}
       {done && <div className="checkout-actions">
         <button type="button" className="primary" onClick={onDone}>Мои записи</button>
         <button type="button" className="checkout-link" onClick={onClose}>Вернуться к календарю</button>

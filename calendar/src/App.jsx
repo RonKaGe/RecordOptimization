@@ -1,12 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { BookingModal, CheckoutModal, VisitModal } from './Booking.jsx';
 import { Calendar, MyVisits, Switch } from './Calendar.jsx';
 import { AdminApprovals, ScheduleEditor } from './Schedule.jsx';
 import {
-  anyMaster, bookingWindows, canChangeVisit, clock, demoClient, demoNow, initialDate, initialModel,
-  isFree, locations, masters, mondayOf, pointLabel, pointMasters, scheduleConflicts, serviceLabel,
+  anyMaster, canChangeVisit, clientIdForPhone, clock, demoClient, demoNow, initialDate,
+  locations, masters, mondayOf, pointLabel, pointMasters, serviceLabel,
   services, shiftKey, shortDate, signedInMaster, timeRange,
 } from './calendar.js';
+import { useCalendar } from './useCalendar.js';
 
 const roles = [['client', 'Клиент'], ['master', 'Мастер'], ['admin', 'Админ']];
 const sections = {
@@ -75,7 +76,7 @@ function RoleFilters({ role, filters, onChange }) {
 }
 
 export default function App() {
-  const [model, setModel] = useState(initialModel);
+  const { model, offline, send } = useCalendar();
   const [role, setRole] = useState('master');
   const [date, setDate] = useState(initialDate);
   const [view, setView] = useState('month');
@@ -89,14 +90,20 @@ export default function App() {
   const [drafts, setDrafts] = useState({});
   const [modal, setModal] = useState(null);
   const [message, setMessage] = useState('');
-  const ids = useRef(0);
+  const [clientId, setClientId] = useState(() => sessionStorage.getItem('calendar-client-id') || demoClient.id);
 
   const section = activeSections[role];
   const filters = filtersByRole[role];
   const { point, person } = filters;
   const scheduleScope = shiftKey(signedInMaster, point, week);
-  const context = section === 'visits' ? demoClient.name : section === 'approvals' ? 'Администратор · заявки по точкам'
+  const context = section === 'visits' ? (clientId === demoClient.id ? demoClient.name : 'Клиент из демо')
+    : section === 'approvals' ? 'Администратор · заявки по точкам'
     : role === 'master' ? `${pointLabel(point)} · ${masters[signedInMaster].name}` : pointLabel(point);
+  const selectedVisit = modal?.type === 'visit' && model.visits.find(({ id }) => id === modal.visit.id);
+
+  function sendAction(type, data) {
+    return send({ type, role, point, person, clientId, ...data });
+  }
 
   function changeSection(next) {
     setSections((current) => ({ ...current, [role]: next }));
@@ -109,59 +116,48 @@ export default function App() {
   }
 
   function moveVisit(visit) {
-    if (!canChangeVisit(visit, role, point, person)) return;
+    if (!canChangeVisit(visit, role, point, person, clientId)) return;
     setModal({ type: 'booking', draft: { ...visit, movingVisit: visit } });
   }
 
-  function cancelVisit(visit) {
-    if (!canChangeVisit(visit, role, point, person)) return;
-    setModel((current) => ({ ...current, visits: current.visits.filter(({ id }) => id !== visit.id) }));
+  async function cancelVisit(visit) {
+    const error = await sendAction('cancelVisit', { visitId: visit.id });
+    if (error) return error;
     setMessage(`Запись на ${timeRange(visit.start, visit.end)} отменена.`);
     setModal(null);
+    return '';
   }
 
-  function saveVisit(appointment, previous, client, manual = false) {
-    const { date: visitDate, locationId, masterId, start, end } = appointment;
-    const present = previous && model.visits.find(({ id }) => id === previous.id);
-    if (previous && !canChangeVisit(present, role, point, person)) return 'Эту запись сейчас нельзя изменить.';
-    const windows = bookingWindows(model, visitDate, locationId, masterId, present);
-    if (!isFree(windows, start, end - start)) return 'Это время уже занято. Вернись к выбору времени.';
-    if (present) {
-      setModel((current) => ({ ...current, visits: current.visits.map((visit) => visit.id === present.id ? { ...visit, ...appointment } : visit) }));
+  async function saveVisit(appointment, previous, client) {
+    const error = await sendAction('saveVisit', { appointment, visitId: previous?.id, client });
+    if (error) return error;
+    const { date: visitDate, start, end } = appointment;
+    if (previous) {
       if (section !== 'visits') setDate(visitDate);
       setMessage(`Запись перенесена на ${timeRange(start, end)}.`);
     } else {
-      const visit = { ...appointment, id: `visit-${++ids.current}`, client, manual };
-      setModel((current) => ({ ...current, visits: [...current.visits, visit] }));
+      if (role === 'client') {
+        const nextClient = clientIdForPhone(client.phone);
+        sessionStorage.setItem('calendar-client-id', nextClient);
+        setClientId(nextClient);
+      }
       setMessage(`Добавлена запись на ${timeRange(start, end)}.`);
     }
     return '';
   }
 
   function submitSchedule(request) {
-    const id = `request-${++ids.current}`;
-    setModel((current) => ({ ...current, requests: [{ ...request, id, status: 'pending' }, ...current.requests] }));
+    return sendAction('submitSchedule', { request });
   }
 
-  function reviewSchedule(request, approve, comment) {
-    const existing = model.requests.find(({ id }) => id === request.id);
-    if (existing?.status !== 'pending') return 'По этой заявке уже принято решение.';
-    if (approve && scheduleConflicts(model, existing).length) return 'Проверь конфликты в заявке перед утверждением.';
-    setModel((current) => {
-      const updates = approve ? Object.fromEntries(existing.changes.map(({ date: shiftDate, after }) => [
-        shiftKey(existing.masterId, existing.locationId, shiftDate), after,
-      ])) : {};
-      return {
-        ...current, shifts: { ...current.shifts, ...updates },
-        requests: current.requests.map((item) => item.id === existing.id
-          ? { ...item, comment, status: approve ? 'approved' : 'returned' } : item),
-      };
-    });
+  async function reviewSchedule(request, approve, comment) {
+    const error = await sendAction('reviewSchedule', { requestId: request.id, approve, comment });
+    if (error) return error;
     if (approve) {
-      const key = shiftKey(existing.masterId, existing.locationId, existing.week);
+      const key = shiftKey(request.masterId, request.locationId, request.week);
       setDrafts((current) => { const next = { ...current }; delete next[key]; return next; });
     }
-    return approve ? 'График утверждён. Календарь обновлён.' : 'Заявка возвращена мастеру на доработку.';
+    return '';
   }
 
   return (
@@ -177,31 +173,32 @@ export default function App() {
           }} />
         </div>
         <Switch label={sectionLabels[role]} className="section-switch" options={sections[role]} value={section} onChange={changeSection} />
+        {offline && <p className="feedback checkout-error" role="status">Связь потеряна. Свободные окна могут быть неактуальны.</p>}
         {(section === 'calendar' || section === 'schedule') && <RoleFilters role={role} filters={filters} onChange={(next) => {
           setFilters((current) => ({ ...current, [role]: next })); setMessage('');
         }} />}
         {section === 'calendar' && (
-          <Calendar model={model} date={date} view={view} role={role} point={point} person={person} serviceId={filters.serviceId}
+          <Calendar model={model} date={date} view={view} role={role} point={point} person={person} clientId={clientId} serviceId={filters.serviceId}
             message={message} onView={setView} onSelect={(next) => { setDate(next); setMessage(''); }}
             onBook={openBooking} onVisit={(visit) => setModal({ type: 'visit', visit })} />
         )}
-        {section === 'visits' && <MyVisits visits={model.visits} message={message} onVisit={(visit) => setModal({ type: 'visit', visit })} />}
+        {section === 'visits' && <MyVisits visits={model.visits} clientId={clientId} message={message} onVisit={(visit) => setModal({ type: 'visit', visit })} />}
         {section === 'schedule' && <ScheduleEditor key={scheduleScope} model={model} point={point} week={week}
           draft={drafts[scheduleScope] ?? {}} onWeek={setWeek} onSubmit={submitSchedule}
           onDraft={(draft) => setDrafts((current) => ({ ...current, [scheduleScope]: draft }))} />}
         {section === 'approvals' && <AdminApprovals model={model} onReview={reviewSchedule} />}
       </main>
-      {modal?.type === 'visit' && <VisitModal visit={modal.visit} role={role} point={point} person={person}
+      {modal?.type === 'visit' && <VisitModal visit={selectedVisit || modal.visit} exists={Boolean(selectedVisit)} role={role} point={point} person={person} clientId={clientId}
         onClose={() => setModal(null)} onMove={moveVisit} onCancel={cancelVisit} />}
       {modal?.type === 'booking' && <BookingModal model={model} draft={modal.draft} role={role} onClose={() => setModal(null)}
         onCheckout={(appointment) => setModal({ type: 'checkout', appointment })}
-        onSave={(appointment, previous, client) => {
-          const error = saveVisit(appointment, previous, client, !previous);
+        onSave={async (appointment, previous, client) => {
+          const error = await saveVisit(appointment, previous, client);
           if (!error) setModal(null);
           return error;
         }} />}
-      {modal?.type === 'checkout' && <CheckoutModal appointment={modal.appointment} onClose={() => setModal(null)}
-        onBack={() => setModal({ type: 'booking', draft: modal.appointment })}
+      {modal?.type === 'checkout' && <CheckoutModal model={model} appointment={modal.appointment} onClose={() => setModal(null)}
+        onBack={() => setModal({ type: 'booking', draft: { ...modal.appointment, fromCheckout: true } })}
         onConfirm={(appointment, client) => saveVisit(appointment, null, client)}
         onDone={() => { setModal(null); changeSection('visits'); }} />}
     </>
