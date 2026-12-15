@@ -1,0 +1,205 @@
+:root {
+  --paper: #faf8f5;
+  --ink: #231d2d;
+  --muted: #625a6d;
+  --brand: #472a6d;
+  --brand-dark: #352050;
+  --line: #e9e3ec;
+  --lavender: #f1eaf9;
+  --lime: #e3f394;
+  --olive: #415525;
+  --shadow: 0 4px 12px #2b1a3b24;
+}
+
+/* Expo фиксирует высоту оболочки. В веб-демо прокручивается весь документ. */
+html:root, html body, body #root { height: auto; }
+html body { overflow: visible; }
+
+.demo, .demo * { box-sizing: border-box; }
+.demo { min-height: 100dvh; width: 100%; background: var(--paper); color: var(--ink); font: 15px/1.42 'Golos Text Variable', system-ui, sans-serif; }
+.demo button, .demo input, .demo select { font: inherit; color: inherit; }
+.demo button { cursor: pointer; }
+.demo button:disabled { cursor: default; opacity: .48; }
+.demo button:focus-visible, .demo input:focus-visible, .demo select:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.demo h1, .demo h2, .demo p { margin: 0; }
+.demo h1 { font-family: 'Manrope Variable', system-ui, sans-serif; font-size: 42px; line-height: 1.18; letter-spacing: -.038em; font-weight: 800; }
+.demo h2 { font-family: 'Manrope Variable', system-ui, sans-serif; font-size: 18px; font-weight: 800; line-height: 1.3; }
+.demo .design-icon { display: block; flex: none; }
+.demo .subtitle { color: var(--muted); margin-top: 9px; }
+.demo .muted { color: var(--muted); font-size: 13px; }
+.demo .inline, .demo .spread { display: flex; align-items: center; gap: 8px; }
+.demo .spread { justify-content: space-between; }
+.demo .price { color: var(--brand); font-weight: 800; white-space: nowrap; }
+.demo .error { color: #a32132; }
+.demo .required { color: #a32132; }
+.demo .global-error, .demo .saved-hold { max-width: 1280px; margin: 12px auto 0; padding: 0 40px; }
+.demo .panel { padding: 20px; background: white; border: 1px solid var(--line); border-radius: 20px; }
+.demo .primary { display: inline-flex; gap: 8px; align-items: center; justify-content: center; min-height: 47px; padding: 10px 24px; color: white; background: var(--brand); border: 0; border-radius: 12px; font-weight: 600; }
+.demo .primary:hover:not(:disabled) { background: var(--brand-dark); }
+.demo .back, .demo .link-button { background: none; border: 0; padding: 0; font-size: 14px; color: var(--brand); font-weight: 600; }
+.demo .back { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+.demo .site-header { background: white; border-bottom: 1px solid var(--line); }
+.demo .head-inner { min-height: 75px; max-width: 1280px; margin: auto; padding: 0 44px; display: flex; align-items: center; gap: 84px; }
+.demo .brand { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--brand-dark); font: 800 24px/1.1 'Manrope Variable', sans-serif; letter-spacing: -.035em; }
+.demo .desktop-nav, .demo .header-end, .demo .city { display: flex; gap: 28px; align-items: center; }
+.demo .desktop-nav button { border: 0; background: none; padding: 10px 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+.demo .desktop-nav button.active { color: var(--brand); font-weight: 800; }
+.demo .header-end { margin-left: auto; gap: 54px; }
+.demo .city { gap: 6px; font-size: 14px; font-weight: 700; }
+.demo .login { background: #e6e6e6; border: 1px solid #838383; border-radius: 8px; padding: 8px 12px; font-size: 16px; }
+.demo .search-page, .demo .salon-page, .demo .booking-page, .demo .account-page { max-width: 1280px; margin: auto; padding: 29px 40px 40px; }
+.demo .search-page { display: grid; grid-template-columns: minmax(265px, 368px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'query map' 'list map'; gap: 15px 30px; align-items: start; }
+.demo .search-query { grid-area: query; padding-top: 4px; }
+.demo .search-field { display: flex; align-items: center; gap: 12px; padding: 0 16px; background: white; border: 1px solid var(--line); border-radius: 12px; height: 51px; margin: 15px 0 16px; }
+.demo .search-field input { border: 0; background: none; min-width: 0; flex: 1; padding: 9px 0; font-weight: 500; }
+.demo .search-field input:focus-visible { outline-offset: 1px; }
+.demo .filters, .demo .time-options, .demo .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.demo .filters button, .demo .time-options button { background: white; border: 1px solid var(--line); padding: 8px 12px; border-radius: 12px; font-weight: 600; font-size: 13px; }
+.demo .filters button[aria-pressed=true] { border-color: var(--lavender); background: var(--lavender); color: var(--brand); }
+.demo .time-options button { padding: 9px 13px; color: var(--brand); font-weight: 800; }
+.demo .time-options button[aria-pressed=true] { color: white; background: var(--brand); border-color: var(--brand); }
+.demo .desktop-results { grid-area: list; display: grid; gap: 10px; max-height: 374px; overflow: auto; scrollbar-width: thin; }
+.demo .results-heading { display: flex; justify-content: space-between; gap: 5px; }
+.demo .result { min-height: 108px; padding: 13px 14px; text-align: left; display: grid; align-content: center; gap: 5px; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.demo .result.selected, .demo .result:hover { background: var(--lavender); }
+.demo .result-name { font-family: 'Manrope Variable', sans-serif; font-size: 17px; font-weight: 800; }
+.demo .rating { display: inline-flex; gap: 5px; align-items: center; font-weight: 700; font-size: 13px; white-space: nowrap; }
+.demo .next-time { font-size: 13px; color: var(--olive); font-weight: 700; }
+.demo .scheme { position: relative; z-index: 0; isolation: isolate; overflow: hidden; border-radius: 20px; background: #f1eee8; }
+.demo .search-map { grid-area: map; height: clamp(510px, calc(100dvh - 145px), 655px); }
+.demo .map-canvas { position: absolute; inset: 0; background: #f1eee8; }
+.demo .map-label { color: #726d70; font: 500 12px/1.2 'Golos Text Variable', sans-serif; pointer-events: none; white-space: nowrap; }
+.demo .price-marker { display: grid; place-items: center; background: none; border: 0; }
+.demo .price-pin { display: inline-flex; align-items: center; min-height: 33px; white-space: nowrap; background: white; color: var(--ink); padding: 6px 10px; box-shadow: var(--shadow); border: 1px solid var(--line); border-radius: 12px; font: 800 12px/1 'Golos Text Variable', sans-serif; }
+.demo .price-pin.selected { color: white; background: var(--brand); border-color: var(--brand); font-size: 14px; }
+.demo .area-control, .demo .map-controls, .demo .scheme-label { position: absolute; z-index: 501; }
+.demo .area-control, .demo .map-controls button { display: flex; align-items: center; justify-content: center; gap: 7px; background: white; border: 0; box-shadow: var(--shadow); border-radius: 12px; color: var(--brand); font-weight: 700; font-size: 13px; }
+.demo .area-control { top: 16px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 9px 12px; }
+.demo .map-controls { display: grid; gap: 6px; bottom: 25px; right: 18px; }
+.demo .map-controls button { width: 41px; height: 41px; }
+.demo .scheme-label { bottom: 11px; left: 12px; background: white; border-radius: 6px; padding: 5px 8px; font-size: 11px; color: var(--muted); }
+.demo .salon-grid { display: grid; grid-template-columns: minmax(0, 1.64fr) minmax(330px, 1fr); align-items: start; gap: 34px; margin-top: 19px; }
+.demo .detail-map { height: 596px; }
+.demo .salon-card { padding: 23px; }
+.demo .salon-card h1 { margin-bottom: 10px; font-size: 38px; }
+.demo .salon-address { margin: 9px 0 16px; padding-bottom: 10px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.demo .nearest { background: var(--lavender); border-radius: 12px; padding: 13px; display: grid; gap: 10px; }
+.demo .nearest h2 { font-size: 16px; }
+.demo .services-title { margin: 17px 0 9px; font-size: 20px; }
+.demo .service-list { display: grid; gap: 8px; }
+.demo .service-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px; text-align: left; width: 100%; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.demo .service-row .muted { display: block; margin-top: 4px; }
+.demo .salon-card .page-action { margin-top: 16px; }
+.demo .salon-card .primary { width: 100%; }
+.demo .booking-grid { display: grid; grid-template-columns: minmax(0, 622px) minmax(270px, 350px); gap: 32px; align-items: start; justify-content: space-between; margin: 20px 65px 0 52px; }
+.demo .stage { min-width: 0; }
+.demo .progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; max-width: 333px; margin: 0 0 24px; padding: 0; list-style: none; }
+.demo .progress li { border-top: 3px solid var(--line); padding-top: 7px; color: var(--muted); font-size: 12px; }
+.demo .progress li.current { border-color: var(--brand); color: var(--brand); font-weight: 800; }
+.demo .progress li.complete { border-color: var(--lime); }
+.demo .selected-service, .demo .schedule, .demo .signin-fields { margin-top: 19px; display: grid; gap: 13px; padding: 24px; }
+.demo .booking-calendar { container-type: inline-size; display: grid; gap: 9px; }
+.demo .calendar-toolbar, .demo .calendar-nav, .demo .calendar-switch, .demo .calendar-legend, .demo .calendar-legend li {
+  display: flex; align-items: center; gap: 8px;
+}
+.demo .calendar-toolbar { justify-content: space-between; flex-wrap: wrap; }
+.demo .calendar-nav h2 { font-size: 15px; }
+.demo .calendar-nav button, .demo .calendar-switch button {
+  min-height: 34px; background: white; border: 1px solid var(--line); border-radius: 9px;
+}
+.demo .calendar-nav button { width: 34px; color: var(--brand); font-size: 22px; line-height: 1; }
+.demo .calendar-switch { gap: 3px; padding: 3px; background: var(--paper); border-radius: 10px; }
+.demo .calendar-switch button { padding: 4px 9px; border-color: transparent; background: transparent; font-size: 13px; }
+.demo .calendar-switch button[aria-pressed=true] { border-color: var(--line); background: white; color: var(--brand); font-weight: 700; }
+.demo .calendar-legend { flex-wrap: wrap; column-gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.demo .calendar-legend li { gap: 5px; }
+.demo .booking-calendar [data-tone=available] { --tone: var(--brand); --tint: var(--lavender); }
+.demo .booking-calendar [data-tone=busy] { --tone: #9c3450; --tint: #f9e6ed; }
+.demo .booking-calendar [data-tone=closed] { --tone: #666170; --tint: #f1f0f3; }
+.demo .calendar-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--tone); }
+.demo .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.demo .calendar-weekdays { color: var(--muted); font-size: 12px; text-align: center; }
+.demo .calendar-day {
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 4px;
+  min-width: 0; min-height: 58px; padding: 6px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--tint, var(--paper)); text-align: left;
+}
+.demo .calendar-day:not(:disabled):hover { border-color: var(--tone); }
+.demo .calendar-day[aria-pressed=true] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.demo .calendar-chip { display: flex; align-items: center; gap: 3px; color: var(--tone); font-size: 10px; line-height: 1.15; font-weight: 700; }
+.demo .calendar-details { display: grid; gap: 9px; border-top: 1px solid var(--line); padding-top: 12px; }
+.demo .calendar-details .spread { flex-wrap: wrap; gap: 5px 8px; }
+.demo .calendar-windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.demo .calendar-windows button {
+  display: grid; gap: 2px; width: 100%; min-height: 49px; padding: 6px 9px; text-align: left;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--lavender); color: var(--brand);
+}
+.demo .calendar-windows button span { font-size: 12px; }
+.demo .calendar-windows button:hover { border-color: var(--brand); }
+.demo .calendar-windows button[aria-pressed=true] { border-color: var(--brand); background: var(--brand); color: white; }
+@container (max-width: 470px) {
+  .demo .calendar-day { align-items: center; min-height: 48px; padding: 5px 2px; }
+  .demo .calendar-cell-label { display: none; }
+}
+.demo .page-action { margin-top: 20px; }
+.demo .stage .page-action .primary { min-width: 230px; }
+.demo .details { display: grid; gap: 12px; }
+.demo .details-address { display: flex; align-items: center; gap: 9px; }
+.demo .details-address p, .demo .detail-service p { color: var(--muted); margin-top: 3px; font-size: 13px; }
+.demo .detail-service { display: grid; gap: 2px; padding-top: 12px; border-top: 1px solid var(--line); }
+.demo .detail-service span { color: var(--brand); font-weight: 600; }
+.demo .field { display: grid; gap: 10px; font-weight: 600; }
+.demo .field input, .demo .field select { max-width: 326px; width: 100%; background: white; padding: 14px; min-height: 51px; border: 1px solid var(--line); border-radius: 12px; }
+.demo .signin .actions, .demo .signin .error { margin-top: 13px; }
+.demo .hold-notice { margin-bottom: 8px; }
+.demo .confirmation-icon { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: var(--lime); margin-bottom: 15px; }
+.demo .success h1 { font-size: 48px; }
+.demo .success .subtitle { margin-top: 14px; }
+.demo .account-page { display: grid; gap: 16px; }
+.demo .account-page .panel { max-width: 460px; }
+.demo .profile-card { display: grid; gap: 10px; }
+.demo .mobile-tabs, .demo .mobile-result { display: none; }
+
+@media (max-width: 950px) {
+  .demo .head-inner { gap: 35px; }
+  .demo .header-end { gap: 22px; }
+  .demo .booking-grid { margin-inline: 0; }
+  .demo .salon-grid { gap: 20px; }
+}
+
+@media (max-width: 760px) {
+  .demo { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .demo.with-tabs { padding-bottom: 74px; }
+  .demo .site-header { background: var(--paper); border: 0; }
+  .demo .head-inner { padding: 0 22px; min-height: 69px; }
+  .demo.inner-screen .site-header, .demo .desktop-nav, .demo .login { display: none; }
+  .demo .header-end { gap: 0; }
+  .demo h1 { font-size: 32px; }
+  .demo .global-error, .demo .saved-hold { padding-inline: 20px; }
+  .demo .search-page { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  .demo .search-query { width: 100%; padding: 9px 20px 17px; }
+  .demo .search-subtitle, .demo .desktop-results { display: none; }
+  .demo .search-field { margin: 12px 0 10px; }
+  .demo .search-map { height: 420px; width: 100%; border-radius: 0; }
+  .demo .map-label { font-size: 10px; }
+  .demo .map-controls, .demo .scheme-label { display: none; }
+  .demo .mobile-result { position: relative; z-index: 1; display: grid; gap: 8px; width: 100%; margin-top: -63px; padding: 12px 20px; background: white; border-radius: 20px 20px 0 0; box-shadow: 0 4px 11px #2b1a3b12; }
+  .demo .mobile-result .result-name { font-size: 22px; }
+  .demo .mobile-result .inline { flex-wrap: wrap; }
+  .demo .time-pill { justify-self: start; display: inline-flex; align-items: center; gap: 6px; color: var(--olive); background: var(--lime); padding: 5px 10px; border-radius: 12px; font-weight: 800; font-size: 12px; }
+  .demo .mobile-tabs { display: flex; position: fixed; z-index: 600; inset: auto 0 0; align-items: stretch; justify-content: space-around; min-height: 71px; padding: 4px 8px env(safe-area-inset-bottom, 0px); background: white; border-top: 1px solid var(--line); }
+  .demo .mobile-tabs button { flex: 1; padding: 7px 5px; border: 0; background: none; font-size: 12px; color: var(--muted); display: grid; justify-items: center; align-content: center; gap: 4px; }
+  .demo .mobile-tabs button.active { color: var(--brand); font-weight: 800; }
+  .demo .salon-page, .demo .booking-page, .demo .account-page { padding: 20px 20px 97px; }
+  .demo .salon-grid, .demo .booking-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 16px 0 0; }
+  .demo .detail-map { height: 108px; }
+  .demo .salon-card { padding: 0; background: none; border: 0; }
+  .demo .salon-card h1 { font-size: 30px; }
+  .demo .progress { margin-bottom: 17px; }
+  .demo .booking-grid .details { margin-bottom: 0; }
+  .demo .selected-service, .demo .schedule, .demo .signin-fields { padding: 16px; margin-top: 14px; }
+  .demo .field input, .demo .field select { max-width: none; }
+  .demo .page-action { position: fixed; z-index: 600; inset: auto 0 0; margin: 0; padding: 12px 20px max(16px, env(safe-area-inset-bottom)); background: white; border-top: 1px solid var(--line); }
+  .demo .page-action .primary { width: 100%; }
+  .demo .success h1 { font-size: 38px; }
+}
